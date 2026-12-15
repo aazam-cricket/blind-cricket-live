@@ -120,7 +120,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       t_live: 'Live score', t_teams: 'Teams', t_matches: 'Matches', t_schedule: 'Schedule',
       lang: 'हिंदी में देखें', refresh: 'Refresh', loading: 'Loading…', skip: 'Skip to main content',
       no_data: 'The tournament data has not been published yet. It appears here as soon as the scorer publishes from the app.',
-      no_live: 'No match is live right now.',
+      no_live: 'No match is being scored right now.',
       next_match: 'Next match', live: 'Live', finished: 'Finished', scheduled: 'Scheduled',
       captain: 'Captain', players: 'players', playing_eleven: 'Playing eleven',
       result: 'Result', venue: 'Venue', score: 'Score', updated: 'Updated',
@@ -145,7 +145,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       t_live: 'लाइव स्कोर', t_teams: 'टीमें', t_matches: 'मैच', t_schedule: 'शेड्यूल',
       lang: 'View in English', refresh: 'रीफ़्रेश करें', loading: 'लोड हो रहा है…', skip: 'मुख्य भाग पर जाएँ',
       no_data: 'टूर्नामेंट का डेटा अभी नहीं आया है। स्कोरर के ऐप से भेजते ही यहाँ दिखने लगेगा।',
-      no_live: 'अभी कोई मैच लाइव नहीं है।',
+      no_live: 'अभी कोई मैच नहीं खेला जा रहा है।',
       next_match: 'अगला मैच', live: 'लाइव', finished: 'समाप्त', scheduled: 'शेड्यूल',
       captain: 'कप्तान', players: 'खिलाड़ी', playing_eleven: 'प्लेइंग इलेवन',
       result: 'नतीजा', venue: 'मैदान', score: 'स्कोर', updated: 'अपडेट',
@@ -372,11 +372,22 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       return (b.number || 0) - (a.number || 0);
     });
   }
-  function liveMatchId() {
-    if (state.live && state.live.json && state.live.json.matchId) return state.live.json.matchId;
+  function snapshotLiveId() {
     var list = (state.snap && state.snap.matches) || [];
     for (var i = 0; i < list.length; i++) if (list[i].status === 'live') return list[i].id;
     return '';
+  }
+  // Only an object that says a match is on, and carries a score, counts as live.
+  function isLiveScore(j) {
+    if (!j) return false;
+    var st = String(j.status || '').toLowerCase();
+    if (st && st !== 'live') return false;
+    var a = String(j.scoreA || '').trim(), b = String(j.scoreB || '').trim();
+    return !!(a || b);
+  }
+  function liveMatchId() {
+    if (isLiveScore(state.live && state.live.json) && state.live.json.matchId) return state.live.json.matchId;
+    return snapshotLiveId();
   }
   function nextMatch() {
     var list = (state.snap && state.snap.matches) || [];
@@ -451,34 +462,39 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     return [h, ul];
   }
 
+  function scoreBlock(lines, text) {
+    var region = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true', 'aria-label': t('from_scorer') });
+    if (lines && lines.length) {
+      var ul = el('ul', { class: 'scorelist' });
+      lines.forEach(function (x) { ul.appendChild(el('li', { text: x })); });
+      region.appendChild(ul);
+    } else if (text) {
+      region.appendChild(el('pre', { class: 'livetext', text: text }));
+    }
+    return region;
+  }
+
   function viewLive() {
     var box = document.createDocumentFragment();
     if (!hasData()) box.appendChild(el('p', { class: 'hint', text: t('no_data') }));
-    var lm = liveMatchId();
+    var liveObj = (state.live && state.live.json) || null;
+    var plainText = (state.live && !state.live.json) ? (state.live.text || '').trim() : '';
+    var objectIsLive = isLiveScore(liveObj);
+    var lm = objectIsLive && liveObj.matchId ? liveObj.matchId : snapshotLiveId();
     var m = lm ? findMatch(lm) : null;
-    var nowLines = (state.live && state.live.json) ? liveLines(state.live.json) : [];
-    var nowText = (state.live && !state.live.json) ? (state.live.text || '').trim() : '';
-    if (nowLines.length || nowText) {
-      var titleText = m ? matchName(m) : ((state.live.json && state.live.json.matchTitle) || t('t_live'));
+
+    if (objectIsLive) {
       var card = el('section', { class: 'card live', 'aria-labelledby': 'live-h' });
-      card.appendChild(el('h2', { id: 'live-h', text: titleText }));
+      card.appendChild(el('h2', { id: 'live-h', text: m ? matchName(m) : (liveObj.matchTitle || t('t_live')) }));
       card.appendChild(el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' }), document.createTextNode(' ' + t('live_for'))]));
-      var region = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true', 'aria-label': t('from_scorer') });
-      if (nowLines.length) {
-        var sul = el('ul', { class: 'scorelist' });
-        nowLines.forEach(function (x) { sul.appendChild(el('li', { text: x })); });
-        region.appendChild(sul);
-      } else {
-        region.appendChild(el('pre', { class: 'livetext', text: nowText }));
-      }
-      card.appendChild(region);
+      card.appendChild(scoreBlock(liveLines(liveObj), ''));
       card.appendChild(el('p', { class: 'when', text: t('from_scorer') + ' · ' + t('updated') + ' ' + ago(state.live.time) }));
       if (m) card.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
       box.appendChild(card);
     } else if (m) {
       var c2 = el('section', { class: 'card live' });
       c2.appendChild(el('h2', { text: matchName(m) }));
-      c2.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(t('live_for'))]));
+      c2.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(' ' + t('live_for'))]));
       var ul = el('ul');
       scoreLines(m).forEach(function (s) { ul.appendChild(el('li', { text: s })); });
       c2.appendChild(ul);
@@ -486,6 +502,15 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       box.appendChild(c2);
     } else {
       box.appendChild(el('p', { class: 'lede', text: t('no_live') }));
+      var note = liveObj ? (liveObj.note || liveObj.result || '') : '';
+      if (note) box.appendChild(el('p', { class: 'when', text: note }));
+      if (plainText) {
+        var pc = el('section', { class: 'card' });
+        pc.appendChild(el('h2', { text: t('from_scorer') }));
+        pc.appendChild(scoreBlock([], plainText));
+        pc.appendChild(el('p', { class: 'when', text: t('updated') + ' ' + ago(state.live.time) }));
+        box.appendChild(pc);
+      }
       var n = nextMatch();
       if (n) {
         var c3 = el('section', { class: 'card' });
