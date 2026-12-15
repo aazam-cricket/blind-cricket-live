@@ -25,7 +25,16 @@ and nothing carried by colour alone. It reads well with TalkBack in Chrome on An
 ```json
 {
   "format": "acs-viewer-1",
-  "tournament": { "name": "…", "dates": "15 to 20 December 2026", "venue": "Lucknow" },
+  "tournament": {
+    "name": "26वां डॉ. शकुंतला मिश्रा इंटर स्टेट विजुअली इम्पेयर्ड क्रिकेट टूर्नामेंट",
+    "nameEn": "26th Dr. Shakuntala Misra Inter State Visually Impaired Cricket Tournament",
+    "organiser": "डॉ. शकुंतला मिश्रा स्मृति सेवा संस्थान",
+    "organiserEn": "Dr. Shakuntala Misra Smriti Seva Sansthan",
+    "dates": "16 से 20 दिसंबर 2026",
+    "datesEn": "16 to 20 December 2026",
+    "venue": "टी. एस. मिश्रा मेडिकल कॉलेज ग्राउंड, लखनऊ, अमौसी के पास",
+    "venueEn": "T. S. Misra Medical College Ground, Lucknow, near Amausi"
+  },
   "updated": "2026-12-16T09:30:00+05:30",
   "feed": { "liveUrl": "", "snapshotUrl": "" },
   "teams": [
@@ -42,6 +51,10 @@ and nothing carried by colour alone. It reads well with TalkBack in Chrome on An
   ]
 }
 ```
+
+Every tournament field has a Hindi form and an English form (`name` / `nameEn`); the page shows the
+Hindi one when the reader is in Hindi and the English one otherwise. A match may carry its own
+`venue`; when it does not, the tournament's `venue` is used, because the tournament has two grounds.
 
 `feed.liveUrl` is any HTTPS URL that returns the newest live score. The page accepts three shapes:
 one JSON object, a JSON array, or newline-delimited JSON (what the free service returns). A live
