@@ -125,6 +125,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       captain: 'Captain', players: 'players', playing_eleven: 'Playing eleven',
       result: 'Result', venue: 'Venue', score: 'Score', updated: 'Updated',
       no_xi: 'The playing eleven has not been entered for this match yet.',
+      on_no_score: 'This match is on. The score has not been entered yet.',
       teams_intro: 'Every team in this tournament. Open a team to hear each player and their B1, B2 or B3 category.',
       matches_intro: 'Every match, newest first. Open a match for both playing elevens, the score and the result.',
       schedule_intro: 'Which match is when.',
@@ -150,6 +151,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       captain: 'कप्तान', players: 'खिलाड़ी', playing_eleven: 'प्लेइंग इलेवन',
       result: 'नतीजा', venue: 'मैदान', score: 'स्कोर', updated: 'अपडेट',
       no_xi: 'इस मैच की प्लेइंग इलेवन अभी नहीं भरी गई है।',
+      on_no_score: 'यह मैच चल रहा है। स्कोर अभी नहीं भरा गया।',
       teams_intro: 'इस टूर्नामेंट की सारी टीमें। किसी टीम को खोलिए और हर खिलाड़ी का नाम और उसका B1, B2 या B3 सुनिए।',
       matches_intro: 'सारे मैच, नया पहले। किसी मैच को खोलिए और दोनों की प्लेइंग इलेवन, स्कोर और नतीजा सुनिए।',
       schedule_intro: 'कौन सा मैच कब है।',
@@ -492,11 +494,13 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       if (m) card.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
       box.appendChild(card);
     } else if (m) {
-      var c2 = el('section', { class: 'card live' });
+      var mScores = scoreLines(m);
+      var c2 = el('section', { class: mScores.length ? 'card live' : 'card' });
       c2.appendChild(el('h2', { text: matchName(m) }));
-      c2.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(' ' + t('live_for'))]));
+      if (mScores.length) c2.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(' ' + t('live_for'))]));
+      else c2.appendChild(el('p', { class: 'meta', text: t('on_no_score') }));
       var ul = el('ul');
-      scoreLines(m).forEach(function (s) { ul.appendChild(el('li', { text: s })); });
+      mScores.forEach(function (s) { ul.appendChild(el('li', { text: s })); });
       c2.appendChild(ul);
       c2.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
       box.appendChild(c2);
