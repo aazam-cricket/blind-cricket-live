@@ -208,17 +208,12 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
   }
 
   // ---------- data ----------
-  function snapshotTopic() {
-    if (state.snap && state.snap.feed && state.snap.feed.snapshotTopic) return state.snap.feed.snapshotTopic;
-    if (param('snapshot')) return param('snapshot');
-    var c = param('code');
-    return c ? 'acsv' + c.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
-  }
-  function matchTopic() {
-    if (state.snap && state.snap.feed && state.snap.feed.matchTopic) return state.snap.feed.matchTopic;
-    if (param('match')) return param('match');
-    var c = param('code');
-    return c ? 'acs' + c.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+  // The page never holds a topic name or a code of its own: it reads a data file
+  // and, when the app publishes one, a public feed URL kept in that file.
+  function feedUrl(kind) {
+    var f = (state.snap && state.snap.feed) || {};
+    if (kind === 'live') return f.liveUrl || param('live') || '';
+    return f.snapshotUrl || param('snapshot') || '';
   }
 
   function loadSnapshot() {
@@ -229,15 +224,38 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       .then(function (j) { if (j && j.teams) state.snap = j; state.loaded = true; });
   }
 
-  function ntfy(topic) {
-    if (!topic) return Promise.resolve([]);
-    var url = 'https://ntfy.sh/' + encodeURIComponent(topic) + '/json?poll=1&since=6h';
+  function norm(m) {
+    if (!m) return null;
+    var t = m.time || m.ts || 0;
+    if (typeof t === 'string') { var d = new Date(t); t = isNaN(d.getTime()) ? 0 : Math.floor(d.getTime() / 1000); }
+    if (typeof t === 'number' && t > 1e12) t = Math.floor(t / 1000);
+    var text = m.message != null ? m.message : (m.text != null ? m.text : '');
+    return { time: t, text: String(text), obj: m };
+  }
+
+  // A feed is any HTTPS URL: ndjson (the free service), a JSON array, or one JSON object.
+  function readFeed(url) {
+    if (!url) return Promise.resolve([]);
     return fetch(url, { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.text() : ''; })
       .then(function (txt) {
+        txt = (txt || '').trim();
+        if (!txt) return [];
+        if (txt.charAt(0) === '{') {
+          try {
+            var o = JSON.parse(txt);
+            if (o && o.format) return [{ time: norm(o).time, text: txt, obj: o }];
+          } catch (e) {}
+        }
+        if (txt.charAt(0) === '[') {
+          try {
+            var a = JSON.parse(txt);
+            if (Array.isArray(a)) return a.map(norm).filter(Boolean);
+          } catch (e) {}
+        }
         return txt.split('\n').filter(Boolean).map(function (line) {
-          try { return JSON.parse(line); } catch (e) { return null; }
-        }).filter(function (m) { return m && (m.event === 'message' || m.message); });
+          try { return norm(JSON.parse(line)); } catch (e) { return { time: 0, text: line, obj: null }; }
+        });
       })
       .catch(function () { return []; });
   }
@@ -245,33 +263,36 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
   function takeLive(msgs) {
     if (!msgs.length) return false;
     var m = msgs[msgs.length - 1];
-    var body = m.message || '';
+    var body = m.text || '';
     var parsed = null;
-    if (body.charAt(0) === '{') {
+    if (m.obj && typeof m.obj.format === 'string' && m.obj.format.indexOf('acs-live') === 0) parsed = m.obj;
+    else if (body.charAt(0) === '{') {
       try {
         var o = JSON.parse(body);
         if (o && typeof o.format === 'string' && o.format.indexOf('acs-live') === 0) parsed = o;
       } catch (e) {}
     }
-    var changed = !state.live || state.live.time !== m.time;
-    state.live = { text: body, json: parsed, time: m.time, title: m.title || '' };
+    var changed = !state.live || state.live.time !== m.time || state.live.text !== body;
+    state.live = { text: body, json: parsed, time: m.time };
     return changed;
   }
 
-  // The app can publish the whole tournament as numbered parts on one topic.
+  // The app may publish the whole tournament as numbered parts on one feed.
   function takeSnapshotParts(msgs) {
+    if (!msgs.length) return false;
+    var direct = msgs[msgs.length - 1];
+    if (direct && direct.obj && direct.obj.teams) { state.snap = direct.obj; return true; }
     var best = null;
     msgs.forEach(function (m) {
-      var body = m.message || '';
-      var hit = /^ACSV1 (\d+)\/(\d+) ([\s\S]*)$/.exec(body);
+      var hit = /^ACSV1 (\d+)\/(\d+) ([\s\S]*)$/.exec(m.text || '');
       if (!hit) return;
-      var seq = parseInt(hit[1], 10), total = parseInt(hit[2], 10);
-      if (!best || best.total !== total || m.time >= best.time) best = { total: total, time: m.time };
+      var total = parseInt(hit[2], 10);
+      if (!best || m.time >= best.time) best = { total: total, time: m.time };
     });
     if (!best) return false;
     var parts = {};
     msgs.forEach(function (m) {
-      var hit = /^ACSV1 (\d+)\/(\d+) ([\s\S]*)$/.exec(m.message || '');
+      var hit = /^ACSV1 (\d+)\/(\d+) ([\s\S]*)$/.exec(m.text || '');
       if (!hit || parseInt(hit[2], 10) !== best.total) return;
       var seq = parseInt(hit[1], 10);
       if (!parts[seq] || m.time >= parts[seq].time) parts[seq] = { text: hit[3], time: m.time };
@@ -285,13 +306,13 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     return false;
   }
 
-  function pollFeed(thenRender) {
-    var jobs = [];
-    var st = snapshotTopic(), mt = matchTopic();
-    jobs.push(ntfy(st).then(function (msgs) { return takeSnapshotParts(msgs); }));
-    jobs.push(ntfy(mt).then(function (msgs) { return takeLive(msgs); }));
+  function pollFeed(renderAfter) {
+    var jobs = [
+      readFeed(feedUrl('snapshot')).then(takeSnapshotParts),
+      readFeed(feedUrl('live')).then(takeLive)
+    ];
     return Promise.all(jobs).then(function (res) {
-      if (thenRender !== false && (res[0] || res[1])) render();
+      if (renderAfter && (res[0] || res[1])) render({ focus: false });
     }).catch(function () {});
   }
 
