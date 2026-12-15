@@ -70,7 +70,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to main content</a>
+<a class="skip" href="#main" id="skip-link">Skip to main content</a>
 <header class="site">
   <div class="wrap">
     <p class="kicker" id="tournament-name">Blind cricket tournament</p>
@@ -116,7 +116,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     en: {
       nav_live: 'Live score', nav_teams: 'Teams', nav_matches: 'Matches', nav_schedule: 'Schedule',
       t_live: 'Live score', t_teams: 'Teams', t_matches: 'Matches', t_schedule: 'Schedule',
-      lang: 'हिंदी में देखें', refresh: 'Refresh', loading: 'Loading…',
+      lang: 'हिंदी में देखें', refresh: 'Refresh', loading: 'Loading…', skip: 'Skip to main content',
       no_data: 'The tournament data has not been published yet. It appears here as soon as the scorer publishes from the app.',
       no_live: 'No match is live right now.',
       next_match: 'Next match', live: 'Live', finished: 'Finished', scheduled: 'Scheduled',
@@ -141,7 +141,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     hi: {
       nav_live: 'लाइव स्कोर', nav_teams: 'टीमें', nav_matches: 'मैच', nav_schedule: 'शेड्यूल',
       t_live: 'लाइव स्कोर', t_teams: 'टीमें', t_matches: 'मैच', t_schedule: 'शेड्यूल',
-      lang: 'View in English', refresh: 'रीफ़्रेश करें', loading: 'लोड हो रहा है…',
+      lang: 'View in English', refresh: 'रीफ़्रेश करें', loading: 'लोड हो रहा है…', skip: 'मुख्य भाग पर जाएँ',
       no_data: 'टूर्नामेंट का डेटा अभी नहीं आया है। स्कोरर के ऐप से भेजते ही यहाँ दिखने लगेगा।',
       no_live: 'अभी कोई मैच लाइव नहीं है।',
       next_match: 'अगला मैच', live: 'लाइव', finished: 'समाप्त', scheduled: 'शेड्यूल',
@@ -626,6 +626,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     b.textContent = t('lang');
     b.setAttribute('lang', state.lang === 'en' ? 'hi' : 'en');
     document.getElementById('refresh-btn').textContent = t('refresh');
+    var sk = document.getElementById('skip-link');
+    if (sk) sk.textContent = t('skip');
     var nav = document.querySelector('nav.sections');
     if (nav) nav.setAttribute('aria-label', state.lang === 'hi' ? 'भाग' : 'Sections');
     document.querySelectorAll('nav.sections a').forEach(function (a) {
