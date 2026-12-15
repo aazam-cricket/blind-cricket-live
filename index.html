@@ -224,7 +224,10 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     return fetch(src + '?v=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
-      .then(function (j) { if (j && j.teams) state.snap = j; state.loaded = true; });
+      .then(function (j) {
+        if (j && j.teams) { state.fileSnap = j; state.snap = j; }
+        state.loaded = true;
+      });
   }
 
   function norm(m) {
@@ -263,9 +266,35 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       .catch(function () { return []; });
   }
 
+  // A published snapshot is not a live score, and the app may put it on either feed.
+  function isSnapshotMessage(m) {
+    var body = m.text || '';
+    if (/^ACSV1\s/.test(body)) return true;
+    if (m.obj && m.obj.format === 'acs-viewer-1') return true;
+    if (body.charAt(0) === '{') {
+      try { if (JSON.parse(body).format === 'acs-viewer-1') return true; } catch (e) {}
+    }
+    return false;
+  }
+
+  // The file owns the tournament's own name, dates and ground: the app's snapshot may leave them blank.
+  function withHeader(snap) {
+    var base = (state.fileSnap && state.fileSnap.tournament) || {};
+    var ft = snap.tournament || {};
+    var out = {};
+    ['name', 'nameEn', 'organiser', 'organiserEn', 'dates', 'datesEn', 'venue', 'venueEn'].forEach(function (k) {
+      var v = ft[k];
+      var blank = !v || !String(v).trim() || String(v).trim() === 'Blind cricket tournament';
+      out[k] = blank ? (base[k] || '') : v;
+    });
+    snap.tournament = out;
+    return snap;
+  }
+
   function takeLive(msgs) {
-    if (!msgs.length) return false;
-    var m = msgs[msgs.length - 1];
+    var usable = msgs.filter(function (m) { return !isSnapshotMessage(m); });
+    if (!usable.length) return false;
+    var m = usable[usable.length - 1];
     var body = m.text || '';
     var parsed = null;
     if (m.obj && typeof m.obj.format === 'string' && m.obj.format.indexOf('acs-live') === 0) parsed = m.obj;
@@ -284,7 +313,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
   function takeSnapshotParts(msgs) {
     if (!msgs.length) return false;
     var direct = msgs[msgs.length - 1];
-    if (direct && direct.obj && direct.obj.teams) { state.snap = direct.obj; return true; }
+    if (direct && direct.obj && direct.obj.teams) { state.snap = withHeader(direct.obj); return true; }
     var best = null;
     msgs.forEach(function (m) {
       var hit = /^ACSV1 (\d+)\/(\d+) ([\s\S]*)$/.exec(m.text || '');
@@ -304,18 +333,21 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     for (var i = 1; i <= best.total; i++) { if (!parts[i]) return false; out += parts[i].text; }
     try {
       var j = JSON.parse(out);
-      if (j && j.teams) { state.snap = j; return true; }
+      if (j && j.teams) { state.snap = withHeader(j); return true; }
     } catch (e) {}
     return false;
   }
 
   function pollFeed(renderAfter) {
     var jobs = [
-      readFeed(feedUrl('snapshot')).then(takeSnapshotParts),
-      readFeed(feedUrl('live')).then(takeLive)
+      readFeed(feedUrl('snapshot')),
+      readFeed(feedUrl('live'))
     ];
     return Promise.all(jobs).then(function (res) {
-      if (renderAfter && (res[0] || res[1])) render({ focus: false });
+      var all = (res[0] || []).concat(res[1] || []);
+      var gotSnap = all.length ? takeSnapshotParts(all) : false;
+      var gotLive = takeLive(res[1] || res[0] || []);
+      if (renderAfter && (gotSnap || gotLive)) render({ focus: false });
     }).catch(function () {});
   }
 
