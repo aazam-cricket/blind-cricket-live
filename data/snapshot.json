@@ -1,11 +1,16 @@
 {
  "format": "acs-viewer-1",
  "tournament": {
-  "name": "Blind cricket tournament",
-  "dates": "",
-  "venue": ""
+  "name": "26वां डॉ. शकुंतला मिश्रा इंटर स्टेट विजुअली इम्पेयर्ड क्रिकेट टूर्नामेंट",
+  "nameEn": "26th Dr. Shakuntala Misra Inter State Visually Impaired Cricket Tournament",
+  "organiser": "डॉ. शकुंतला मिश्रा स्मृति सेवा संस्थान",
+  "organiserEn": "Dr. Shakuntala Misra Smriti Seva Sansthan",
+  "dates": "16 से 20 दिसंबर 2026",
+  "datesEn": "16 to 20 December 2026",
+  "venue": "टी. एस. मिश्रा मेडिकल कॉलेज ग्राउंड, लखनऊ, अमौसी के पास",
+  "venueEn": "T. S. Misra Medical College Ground, Lucknow, near Amausi"
  },
- "updated": "2026-12-15T20:40:00+05:30",
+ "updated": "2026-12-15T21:00:00+05:30",
  "feed": {
   "snapshotTopic": "",
   "matchTopic": ""
