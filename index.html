@@ -134,6 +134,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       data_updated: 'Tournament data updated', all_teams: 'All teams', squad: 'Squad',
       live_for: 'Live now', minutes_short: 'min', players_count: 'players',
       sample_note: 'Sample data, for checking how this page reads. This is not the real tournament.',
+      waiting: 'Waiting for the scorer to publish the tournament data.',
       eleven_of: 'Playing eleven', not_in_xi: 'Not in the eleven'
     },
     hi: {
@@ -158,6 +159,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       data_updated: 'टूर्नामेंट डेटा अपडेट', all_teams: 'सारी टीमें', squad: 'टीम',
       live_for: 'अभी लाइव', minutes_short: 'मिनट', players_count: 'खिलाड़ी',
       sample_note: 'यह नमूना डेटा है, सिर्फ़ यह देखने के लिए कि यह पेज कैसे पढ़ा जाता है। यह असली टूर्नामेंट नहीं है।',
+      waiting: 'स्कोरर के टूर्नामेंट डेटा भेजने का इंतज़ार है।',
       eleven_of: 'प्लेइंग इलेवन', not_in_xi: 'इलेवन में नहीं'
     }
   };
@@ -293,6 +295,9 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     }).catch(function () {});
   }
 
+  function hasData() {
+    return !!(state.snap && (((state.snap.teams || []).length) || ((state.snap.matches || []).length)));
+  }
   function teamById(id) {
     var teams = (state.snap && state.snap.teams) || [];
     for (var i = 0; i < teams.length; i++) if (teams[i].id === id) return teams[i];
@@ -392,6 +397,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
 
   function viewLive() {
     var box = document.createDocumentFragment();
+    if (!hasData()) box.appendChild(el('p', { class: 'hint', text: t('no_data') }));
     var lm = liveMatchId();
     var m = lm ? findMatch(lm) : null;
     if (state.live && (state.live.text || state.live.json)) {
@@ -426,7 +432,6 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
         box.appendChild(c3);
       }
     }
-    if (!state.snap) box.appendChild(el('p', { class: 'hint', text: t('no_data') }));
     return { title: t('t_live'), nodes: [box] };
   }
 
@@ -578,7 +583,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       else a.removeAttribute('aria-current');
     });
     var fn = document.getElementById('foot-note');
-    if (state.snap && state.snap.updated) fn.textContent = t('data_updated') + ' ' + fmtWhen(state.snap.updated) + '.';
+    if (hasData() && state.snap.updated) fn.textContent = t('data_updated') + ' ' + fmtWhen(state.snap.updated) + '.';
+    else fn.textContent = t('waiting');
     var key = location.hash || '#/live';
     if (opts.focus || key !== routeKey) {
       routeKey = key;
