@@ -34,7 +34,8 @@ ul,ol{margin:0 0 .9rem;padding-left:1.35rem}
 .wrap{max-width:44rem;margin:0 auto;padding:0 1rem 3rem}
 header.site{border-bottom:2px solid var(--rule);background:var(--card)}
 header.site .wrap{padding-top:1rem;padding-bottom:.75rem}
-.kicker{font-size:.95rem;color:var(--muted);margin:0 0 .15rem}
+.kicker{font-size:1rem;font-weight:600;color:var(--fg);margin:0 0 .15rem}
+.organiser{font-size:.95rem;color:var(--muted);margin:0 0 .5rem}
 .sub{color:var(--muted);font-size:.95rem;margin:.25rem 0 0}
 .bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:.75rem}
 button{font:inherit;padding:.6rem .9rem;min-height:44px;border:2px solid var(--line);
@@ -74,6 +75,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
 <header class="site">
   <div class="wrap">
     <p class="kicker" id="tournament-name">Blind cricket tournament</p>
+    <p class="organiser" id="organiser"></p>
     <h1 id="page-title" tabindex="-1">Live score</h1>
     <p class="sub" id="tournament-meta"></p>
     <div class="bar">
@@ -518,7 +520,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     var m = findMatch(id);
     if (!m) { box.appendChild(el('p', { class: 'hint', text: t('no_matches') })); return { title: t('t_matches'), nodes: [box] }; }
     box.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(m.start ? ' ' + fmtWhen(m.start) : '')]));
-    if (m.venue) box.appendChild(el('p', { class: 'when', text: t('venue') + ': ' + m.venue }));
+    var mv = m.venue || defaultVenue();
+    if (mv) box.appendChild(el('p', { class: 'when', text: t('venue') + ': ' + mv }));
     var sl = scoreLines(m);
     if (sl.length) {
       box.appendChild(el('h2', { text: t('score') }));
@@ -551,7 +554,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
         var li = el('li');
         li.appendChild(el('a', { href: '#/match/' + m.id, text: matchName(m) }));
         var time = m.start ? new Intl.DateTimeFormat(loc(), { hour: 'numeric', minute: '2-digit' }).format(new Date(m.start)) : '';
-        li.appendChild(document.createTextNode('. ' + time + '. ' + statusWord(m) + (m.venue ? '. ' + m.venue : '')));
+        var mv2 = m.venue || defaultVenue();
+        li.appendChild(document.createTextNode('. ' + time + '. ' + statusWord(m) + (mv2 ? '. ' + mv2 : '')));
         ul.appendChild(li);
       });
       box.appendChild(ul);
@@ -570,8 +574,17 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     if (['live', 'teams', 'matches', 'schedule'].indexOf(name) < 0) name = 'live';
     return { name: name };
   }
+  function pick(o, k) {
+    if (!o) return '';
+    var hi = o[k] || '', en = o[k + 'En'] || '';
+    return state.lang === 'hi' ? (hi || en) : (en || hi);
+  }
   function appName() {
-    return (state.snap && state.snap.tournament && state.snap.tournament.name) || 'Blind cricket tournament';
+    var tn = state.snap && state.snap.tournament;
+    return pick(tn, 'name') || (state.lang === 'hi' ? 'ब्लाइंड क्रिकेट टूर्नामेंट' : 'Blind cricket tournament');
+  }
+  function defaultVenue() {
+    return pick((state.snap && state.snap.tournament) || {}, 'venue');
   }
   function setStatus(text) {
     var n = document.getElementById('net-status');
@@ -599,11 +612,17 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
 
     var tn = document.getElementById('tournament-name');
     var tm = document.getElementById('tournament-meta');
+    var or = document.getElementById('organiser');
     if (state.snap && state.snap.tournament) {
+      var tour = state.snap.tournament;
       tn.textContent = appName();
+      var org = pick(tour, 'organiser');
+      or.textContent = org ? (state.lang === 'hi' ? 'आयोजक: ' : 'Organised by ') + org : '';
       var bits = [];
-      if (state.snap.tournament.dates) bits.push(state.snap.tournament.dates);
-      if (state.snap.tournament.venue) bits.push(state.snap.tournament.venue);
+      var dates = pick(tour, 'dates');
+      var venue = pick(tour, 'venue');
+      if (dates) bits.push(dates);
+      if (venue) bits.push(venue);
       tm.textContent = bits.join(' · ');
     }
     var sectionFor = { live: 'live', teams: 'teams', team: 'teams', matches: 'matches', match: 'matches', schedule: 'schedule' };
@@ -648,6 +667,10 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     var saved = null;
     try { saved = localStorage.getItem('acsViewerLang'); } catch (e) {}
     if (saved === 'hi' || saved === 'en') state.lang = saved;
+    else {
+      var langs = navigator.languages || [navigator.language || 'en'];
+      for (var i = 0; i < langs.length; i++) { if (String(langs[i]).toLowerCase().indexOf('hi') === 0) { state.lang = 'hi'; break; } }
+    }
     applyLang();
     document.getElementById('lang-btn').addEventListener('click', function () {
       state.lang = state.lang === 'en' ? 'hi' : 'en';
