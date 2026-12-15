@@ -127,12 +127,13 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       schedule_intro: 'Which match is when.',
       open_team: 'Open team', open_match: 'Open match',
       from_scorer: 'Live score as sent by the scorer', just_now: 'just now',
-      min_ago: 'minutes ago', hour_ago: 'hours ago', refreshing: 'Refreshing…',
+      min_ago: 'minutes ago', minute_ago: 'minute ago', hour_ago: 'hours ago', hour_one: 'hour ago', refreshing: 'Refreshing…',
       refreshed: 'Updated', refresh_fail: 'Could not refresh. Check the internet connection.',
       no_matches: 'No matches have been entered yet.', no_teams: 'No teams have been entered yet.',
       both_xi: 'Both playing elevens', back_matches: 'Back to all matches', back_teams: 'Back to all teams',
       data_updated: 'Tournament data updated', all_teams: 'All teams', squad: 'Squad',
       live_for: 'Live now', minutes_short: 'min', players_count: 'players',
+      sample_note: 'Sample data, for checking how this page reads. This is not the real tournament.',
       eleven_of: 'Playing eleven', not_in_xi: 'Not in the eleven'
     },
     hi: {
@@ -150,12 +151,13 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       schedule_intro: 'कौन सा मैच कब है।',
       open_team: 'टीम खोलिए', open_match: 'मैच खोलिए',
       from_scorer: 'स्कोरर के भेजे हुए स्कोर के अनुसार', just_now: 'अभी',
-      min_ago: 'मिनट पहले', hour_ago: 'घंटे पहले', refreshing: 'रीफ़्रेश हो रहा है…',
+      min_ago: 'मिनट पहले', minute_ago: 'मिनट पहले', hour_ago: 'घंटे पहले', hour_one: 'घंटा पहले', refreshing: 'रीफ़्रेश हो रहा है…',
       refreshed: 'अपडेट हो गया', refresh_fail: 'रीफ़्रेश नहीं हो सका। इंटरनेट देखिए।',
       no_matches: 'अभी कोई मैच नहीं भरा गया है।', no_teams: 'अभी कोई टीम नहीं भरी गई है।',
       both_xi: 'दोनों की प्लेइंग इलेवन', back_matches: 'सारे मैच पर वापस', back_teams: 'सारी टीमों पर वापस',
       data_updated: 'टूर्नामेंट डेटा अपडेट', all_teams: 'सारी टीमें', squad: 'टीम',
       live_for: 'अभी लाइव', minutes_short: 'मिनट', players_count: 'खिलाड़ी',
+      sample_note: 'यह नमूना डेटा है, सिर्फ़ यह देखने के लिए कि यह पेज कैसे पढ़ा जाता है। यह असली टूर्नामेंट नहीं है।',
       eleven_of: 'प्लेइंग इलेवन', not_in_xi: 'इलेवन में नहीं'
     }
   };
@@ -193,8 +195,10 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     if (!sec) return '';
     var mins = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60));
     if (mins < 1) return t('just_now');
+    if (mins === 1) return '1 ' + t('minute_ago');
     if (mins < 90) return mins + ' ' + t('min_ago');
-    return Math.round(mins / 60) + ' ' + t('hour_ago');
+    var hrs = Math.round(mins / 60);
+    return hrs + ' ' + (hrs === 1 ? t('hour_one') : t('hour_ago'));
   }
   function param(name) {
     var m = new RegExp('[?&]' + name + '=([^&]+)').exec(location.search);
@@ -216,7 +220,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
   }
 
   function loadSnapshot() {
-    return fetch(SNAPSHOT_URL + '?v=' + Date.now(), { cache: 'no-store' })
+    var src = param('data') || SNAPSHOT_URL;
+    return fetch(src + '?v=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (j) { if (j && j.teams) state.snap = j; state.loaded = true; });
@@ -390,22 +395,20 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     var lm = liveMatchId();
     var m = lm ? findMatch(lm) : null;
     if (state.live && (state.live.text || state.live.json)) {
+      var titleText = m ? matchName(m) : ((state.live.json && state.live.json.matchTitle) || t('t_live'));
       var card = el('section', { class: 'card live', 'aria-labelledby': 'live-h' });
-      card.appendChild(el('h2', { id: 'live-h', text: t('t_live') }));
-      var head = el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' })]);
-      if (m) head.appendChild(document.createTextNode(matchName(m)));
-      else if (state.live.json && state.live.json.matchTitle) head.appendChild(document.createTextNode(state.live.json.matchTitle));
-      card.appendChild(head);
+      card.appendChild(el('h2', { id: 'live-h', text: titleText }));
+      card.appendChild(el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' }), document.createTextNode(t('live_for'))]));
       var region = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true' });
-      region.appendChild(el('pre', { class: 'livetext', text: state.live.json ? liveTextFromJson(state.live.json) : state.live.text }));
+      region.appendChild(el('pre', { class: 'livetext', 'aria-label': t('from_scorer'), text: state.live.json ? liveTextFromJson(state.live.json) : state.live.text }));
       card.appendChild(region);
       card.appendChild(el('p', { class: 'when', text: t('from_scorer') + ' · ' + t('updated') + ' ' + ago(state.live.time) }));
       if (m) card.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
       box.appendChild(card);
     } else if (m) {
       var c2 = el('section', { class: 'card live' });
-      c2.appendChild(el('h2', { text: t('t_live') }));
-      c2.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(matchName(m))]));
+      c2.appendChild(el('h2', { text: matchName(m) }));
+      c2.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(t('live_for'))]));
       var ul = el('ul');
       scoreLines(m).forEach(function (s) { ul.appendChild(el('li', { text: s })); });
       c2.appendChild(ul);
@@ -553,6 +556,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
 
     var view = document.getElementById('view');
     while (view.firstChild) view.removeChild(view.firstChild);
+    if (state.snap && state.snap._demo) out.nodes.unshift(el('p', { class: 'hint', text: t('sample_note') }));
     out.nodes.forEach(function (n) { view.appendChild(n); });
 
     var h1 = document.getElementById('page-title');
