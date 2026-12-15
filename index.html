@@ -517,7 +517,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     var box = document.createDocumentFragment();
     var m = findMatch(id);
     if (!m) { box.appendChild(el('p', { class: 'hint', text: t('no_matches') })); return { title: t('t_matches'), nodes: [box] }; }
-    box.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(m.start ? fmtWhen(m.start) : '')]));
+    box.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(m.start ? ' ' + fmtWhen(m.start) : '')]));
     if (m.venue) box.appendChild(el('p', { class: 'when', text: t('venue') + ': ' + m.venue }));
     var sl = scoreLines(m);
     if (sl.length) {
