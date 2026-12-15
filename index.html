@@ -502,7 +502,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       box.appendChild(c2);
     } else {
       box.appendChild(el('p', { class: 'lede', text: t('no_live') }));
-      var note = liveObj ? (liveObj.note || liveObj.result || '') : '';
+      var note = liveObj ? (liveObj.result || '') : '';
       if (note) box.appendChild(el('p', { class: 'when', text: note }));
       if (plainText) {
         var pc = el('section', { class: 'card' });
