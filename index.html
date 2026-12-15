@@ -456,19 +456,20 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     if (!hasData()) box.appendChild(el('p', { class: 'hint', text: t('no_data') }));
     var lm = liveMatchId();
     var m = lm ? findMatch(lm) : null;
-    if (state.live && (state.live.text || state.live.json)) {
+    var nowLines = (state.live && state.live.json) ? liveLines(state.live.json) : [];
+    var nowText = (state.live && !state.live.json) ? (state.live.text || '').trim() : '';
+    if (nowLines.length || nowText) {
       var titleText = m ? matchName(m) : ((state.live.json && state.live.json.matchTitle) || t('t_live'));
       var card = el('section', { class: 'card live', 'aria-labelledby': 'live-h' });
       card.appendChild(el('h2', { id: 'live-h', text: titleText }));
       card.appendChild(el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' }), document.createTextNode(' ' + t('live_for'))]));
       var region = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true', 'aria-label': t('from_scorer') });
-      var lines = state.live.json ? liveLines(state.live.json) : [];
-      if (lines.length) {
+      if (nowLines.length) {
         var sul = el('ul', { class: 'scorelist' });
-        lines.forEach(function (x) { sul.appendChild(el('li', { text: x })); });
+        nowLines.forEach(function (x) { sul.appendChild(el('li', { text: x })); });
         region.appendChild(sul);
       } else {
-        region.appendChild(el('pre', { class: 'livetext', text: state.live.text }));
+        region.appendChild(el('pre', { class: 'livetext', text: nowText }));
       }
       card.appendChild(region);
       card.appendChild(el('p', { class: 'when', text: t('from_scorer') + ' · ' + t('updated') + ' ' + ago(state.live.time) }));
