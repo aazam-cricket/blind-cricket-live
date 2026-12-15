@@ -279,15 +279,16 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     return false;
   }
 
-  // The file owns the tournament's own name, dates and ground: the app's snapshot may leave them blank.
+  // The file owns the tournament's own name, organiser, dates and ground: it holds both languages.
+  // The app's snapshot only fills a field the file leaves empty.
   function withHeader(snap) {
     var base = (state.fileSnap && state.fileSnap.tournament) || {};
     var ft = snap.tournament || {};
     var out = {};
     ['name', 'nameEn', 'organiser', 'organiserEn', 'dates', 'datesEn', 'venue', 'venueEn'].forEach(function (k) {
-      var v = ft[k];
-      var blank = !v || !String(v).trim() || String(v).trim() === 'Blind cricket tournament';
-      out[k] = blank ? (base[k] || '') : v;
+      var mine = base[k] ? String(base[k]).trim() : '';
+      var theirs = ft[k] ? String(ft[k]).trim() : '';
+      out[k] = mine || theirs;
     });
     snap.tournament = out;
     return snap;
