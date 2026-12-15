@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind cricket tournament</title>
+<meta name="description" content="Live scores, teams, playing elevens, results and schedule for the blind cricket tournament. No app, no login.">
+<style>
+:root{
+  --bg:#ffffff; --fg:#111111; --muted:#4a4a4a; --line:#6b6b6b; --rule:#d0d0d0;
+  --accent:#0b3d91; --card:#f2f2f2; --livebg:#fff1f1; --livefg:#8a0000; --okfg:#0a5c2a;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#121212; --fg:#f5f5f5; --muted:#cfcfcf; --line:#9a9a9a; --rule:#3a3a3a;
+    --accent:#a8c8ff; --card:#1d1d1d; --livebg:#2a1414; --livefg:#ffb3b3; --okfg:#8fe0ab;
+  }
+}
+*{box-sizing:border-box}
+html{font-size:112.5%}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font-family:system-ui,-apple-system,"Noto Sans","Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55;-webkit-text-size-adjust:100%}
+a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+a:focus-visible,button:focus-visible,[tabindex="-1"]:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+h1,h2,h3{line-height:1.25;margin:0 0 .5rem}
+h1{font-size:1.5rem}
+h2{font-size:1.3rem;margin-top:1.25rem}
+h3{font-size:1.1rem;margin-top:1.1rem}
+p,li{margin:0 0 .6rem}
+ul,ol{margin:0 0 .9rem;padding-left:1.35rem}
+.skip{position:absolute;left:-9999px;top:0;background:var(--bg);color:var(--fg);padding:.75rem 1rem;z-index:10}
+.skip:focus{left:.5rem;top:.5rem}
+.wrap{max-width:44rem;margin:0 auto;padding:0 1rem 3rem}
+header.site{border-bottom:2px solid var(--rule);background:var(--card)}
+header.site .wrap{padding-top:1rem;padding-bottom:.75rem}
+.kicker{font-size:.95rem;color:var(--muted);margin:0 0 .15rem}
+.sub{color:var(--muted);font-size:.95rem;margin:.25rem 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:.75rem}
+button{font:inherit;padding:.6rem .9rem;min-height:44px;border:2px solid var(--line);
+  background:var(--bg);color:var(--fg);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+nav.sections{margin:.25rem 0 0}
+nav.sections ul{list-style:none;padding:0;margin:.75rem 0 0;display:flex;flex-wrap:wrap;gap:.5rem}
+nav.sections a{display:inline-block;padding:.55rem .85rem;min-height:44px;border:2px solid var(--rule);
+  border-radius:8px;text-decoration:none}
+nav.sections a[aria-current="page"]{border-color:var(--accent);font-weight:700;text-decoration:underline}
+main{padding-top:1rem}
+main:focus{outline:none}
+.lede{color:var(--muted)}
+.card{border:2px solid var(--rule);border-radius:10px;padding:1rem;margin:0 0 1rem;background:var(--card)}
+.card.live{border-color:var(--livefg);background:var(--livebg)}
+.badge{display:inline-block;font-weight:700;font-size:.9rem;letter-spacing:.03em;
+  border:2px solid currentColor;border-radius:6px;padding:.05rem .45rem;margin-right:.4rem}
+.badge.live{color:var(--livefg)}
+.badge.done{color:var(--okfg)}
+.badge.next{color:var(--muted)}
+.score{font-size:1.35rem;font-weight:700;margin:.2rem 0 .4rem}
+pre.livetext{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:1.05rem;
+  margin:.4rem 0 0;padding:.6rem;background:var(--bg);border:1px solid var(--rule);border-radius:8px}
+.when{color:var(--muted);font-size:.95rem}
+.meta{color:var(--muted);font-size:.95rem}
+.hint{border-left:4px solid var(--rule);padding:.25rem 0 .25rem .75rem;color:var(--muted)}
+ul.players li{margin-bottom:.35rem}
+.capt{font-weight:700}
+footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);font-size:.9rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site">
+  <div class="wrap">
+    <p class="kicker" id="tournament-name">Blind cricket tournament</p>
+    <h1 id="page-title" tabindex="-1">Live score</h1>
+    <p class="sub" id="tournament-meta"></p>
+    <div class="bar">
+      <button id="lang-btn" type="button" lang="hi">हिंदी में देखें</button>
+      <button id="refresh-btn" type="button">Refresh</button>
+      <span id="net-status" class="meta" role="status" aria-live="polite"></span>
+    </div>
+    <nav class="sections" aria-label="Sections">
+      <ul>
+        <li><a href="#/live" data-route="live">Live score</a></li>
+        <li><a href="#/teams" data-route="teams">Teams</a></li>
+        <li><a href="#/matches" data-route="matches">Matches</a></li>
+        <li><a href="#/schedule" data-route="schedule">Schedule</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <div class="wrap" id="view">
+    <p class="lede">Loading…</p>
+  </div>
+</main>
+<footer class="site">
+  <div class="wrap">
+    <p id="foot-note">Live scores come from the scorer’s phone. This page needs no app and no login.</p>
+  </div>
+</footer>
+<noscript>
+  <div class="wrap"><p>This page needs JavaScript turned on in the browser.</p></div>
+</noscript>
+<script>
+(function () {
+  'use strict';
+
+  var SNAPSHOT_URL = 'data/snapshot.json';
+  var POLL_MS = 25000;
+  var state = { snap: null, live: null, loaded: false, lang: 'en', pollTimer: null };
+
+  var S = {
+    en: {
+      nav_live: 'Live score', nav_teams: 'Teams', nav_matches: 'Matches', nav_schedule: 'Schedule',
+      t_live: 'Live score', t_teams: 'Teams', t_matches: 'Matches', t_schedule: 'Schedule',
+      lang: 'हिंदी में देखें', refresh: 'Refresh', loading: 'Loading…',
+      no_data: 'The tournament data has not been published yet. It appears here as soon as the scorer publishes from the app.',
+      no_live: 'No match is live right now.',
+      next_match: 'Next match', live: 'Live', finished: 'Finished', scheduled: 'Scheduled',
+      captain: 'Captain', players: 'players', playing_eleven: 'Playing eleven',
+      result: 'Result', venue: 'Venue', score: 'Score', updated: 'Updated',
+      no_xi: 'The playing eleven has not been entered for this match yet.',
+      teams_intro: 'Every team in this tournament. Open a team to hear each player and their B1, B2 or B3 category.',
+      matches_intro: 'Every match, newest first. Open a match for both playing elevens, the score and the result.',
+      schedule_intro: 'Which match is when.',
+      open_team: 'Open team', open_match: 'Open match',
+      from_scorer: 'Live score as sent by the scorer', just_now: 'just now',
+      min_ago: 'minutes ago', hour_ago: 'hours ago', refreshing: 'Refreshing…',
+      refreshed: 'Updated', refresh_fail: 'Could not refresh. Check the internet connection.',
+      no_matches: 'No matches have been entered yet.', no_teams: 'No teams have been entered yet.',
+      both_xi: 'Both playing elevens', back_matches: 'Back to all matches', back_teams: 'Back to all teams',
+      data_updated: 'Tournament data updated', all_teams: 'All teams', squad: 'Squad',
+      live_for: 'Live now', minutes_short: 'min', players_count: 'players',
+      eleven_of: 'Playing eleven', not_in_xi: 'Not in the eleven'
+    },
+    hi: {
+      nav_live: 'लाइव स्कोर', nav_teams: 'टीमें', nav_matches: 'मैच', nav_schedule: 'शेड्यूल',
+      t_live: 'लाइव स्कोर', t_teams: 'टीमें', t_matches: 'मैच', t_schedule: 'शेड्यूल',
+      lang: 'View in English', refresh: 'रीफ़्रेश करें', loading: 'लोड हो रहा है…',
+      no_data: 'टूर्नामेंट का डेटा अभी नहीं आया है। स्कोरर के ऐप से भेजते ही यहाँ दिखने लगेगा।',
+      no_live: 'अभी कोई मैच लाइव नहीं है।',
+      next_match: 'अगला मैच', live: 'लाइव', finished: 'समाप्त', scheduled: 'शेड्यूल',
+      captain: 'कप्तान', players: 'खिलाड़ी', playing_eleven: 'प्लेइंग इलेवन',
+      result: 'नतीजा', venue: 'मैदान', score: 'स्कोर', updated: 'अपडेट',
+      no_xi: 'इस मैच की प्लेइंग इलेवन अभी नहीं भरी गई है।',
+      teams_intro: 'इस टूर्नामेंट की सारी टीमें। किसी टीम को खोलिए और हर खिलाड़ी का नाम और उसका B1, B2 या B3 सुनिए।',
+      matches_intro: 'सारे मैच, नया पहले। किसी मैच को खोलिए और दोनों की प्लेइंग इलेवन, स्कोर और नतीजा सुनिए।',
+      schedule_intro: 'कौन सा मैच कब है।',
+      open_team: 'टीम खोलिए', open_match: 'मैच खोलिए',
+      from_scorer: 'स्कोरर के भेजे हुए स्कोर के अनुसार', just_now: 'अभी',
+      min_ago: 'मिनट पहले', hour_ago: 'घंटे पहले', refreshing: 'रीफ़्रेश हो रहा है…',
+      refreshed: 'अपडेट हो गया', refresh_fail: 'रीफ़्रेश नहीं हो सका। इंटरनेट देखिए।',
+      no_matches: 'अभी कोई मैच नहीं भरा गया है।', no_teams: 'अभी कोई टीम नहीं भरी गई है।',
+      both_xi: 'दोनों की प्लेइंग इलेवन', back_matches: 'सारे मैच पर वापस', back_teams: 'सारी टीमों पर वापस',
+      data_updated: 'टूर्नामेंट डेटा अपडेट', all_teams: 'सारी टीमें', squad: 'टीम',
+      live_for: 'अभी लाइव', minutes_short: 'मिनट', players_count: 'खिलाड़ी',
+      eleven_of: 'प्लेइंग इलेवन', not_in_xi: 'इलेवन में नहीं'
+    }
+  };
+
+  function t(k) { return (S[state.lang] && S[state.lang][k]) || S.en[k] || k; }
+  function loc() { return state.lang === 'hi' ? 'hi-IN' : 'en-IN'; }
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'class') n.className = attrs[k];
+      else n.setAttribute(k, attrs[k]);
+    }
+    if (kids) kids.forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+
+  function fmtWhen(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat(loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(d);
+    } catch (e) { return d.toString(); }
+  }
+  function fmtDay(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+    } catch (e) { return d.toString(); }
+  }
+  function ago(sec) {
+    if (!sec) return '';
+    var mins = Math.max(0, Math.round((Date.now() / 1000 - sec) / 60));
+    if (mins < 1) return t('just_now');
+    if (mins < 90) return mins + ' ' + t('min_ago');
+    return Math.round(mins / 60) + ' ' + t('hour_ago');
+  }
+  function param(name) {
+    var m = new RegExp('[?&]' + name + '=([^&]+)').exec(location.search);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  // ---------- data ----------
+  function snapshotTopic() {
+    if (state.snap && state.snap.feed && state.snap.feed.snapshotTopic) return state.snap.feed.snapshotTopic;
+    if (param('snapshot')) return param('snapshot');
+    var c = param('code');
+    return c ? 'acsv' + c.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+  }
+  function matchTopic() {
+    if (state.snap && state.snap.feed && state.snap.feed.matchTopic) return state.snap.feed.matchTopic;
+    if (param('match')) return param('match');
+    var c = param('code');
+    return c ? 'acs' + c.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
+  }
+
+  function loadSnapshot() {
+    return fetch(SNAPSHOT_URL + '?v=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (j) { if (j && j.teams) state.snap = j; state.loaded = true; });
+  }
+
+  function ntfy(topic) {
+    if (!topic) return Promise.resolve([]);
+    var url = 'https://ntfy.sh/' + encodeURIComponent(topic) + '/json?poll=1&since=6h';
+    return fetch(url, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (txt) {
+        return txt.split('\n').filter(Boolean).map(function (line) {
+          try { return JSON.parse(line); } catch (e) { return null; }
+        }).filter(function (m) { return m && (m.event === 'message' || m.message); });
+      })
+      .catch(function () { return []; });
+  }
+
+  function takeLive(msgs) {
+    if (!msgs.length) return false;
+    var m = msgs[msgs.length - 1];
+    var body = m.message || '';
+    var parsed = null;
+    if (body.charAt(0) === '{') {
+      try {
+        var o = JSON.parse(body);
+        if (o && typeof o.format === 'string' && o.format.indexOf('acs-live') === 0) parsed = o;
+      } catch (e) {}
+    }
+    var changed = !state.live || state.live.time !== m.time;
+    state.live = { text: body, json: parsed, time: m.time, title: m.title || '' };
+    return changed;
+  }
+
+  // The app can publish the whole tournament as numbered parts on one topic.
+  function takeSnapshotParts(msgs) {
+    var best = null;
+    msgs.forEach(function (m) {
+      var body = m.message || '';
+      var hit = /^ACSV1 (\d+)\/(\d+) ([\s\S]*)$/.exec(body);
+      if (!hit) return;
+      var seq = parseInt(hit[1], 10), total = parseInt(hit[2], 10);
+      if (!best || best.total !== total || m.time >= best.time) best = { total: total, time: m.time };
+    });
+    if (!best) return false;
+    var parts = {};
+    msgs.forEach(function (m) {
+      var hit = /^ACSV1 (\d+)\/(\d+) ([\s\S]*)$/.exec(m.message || '');
+      if (!hit || parseInt(hit[2], 10) !== best.total) return;
+      var seq = parseInt(hit[1], 10);
+      if (!parts[seq] || m.time >= parts[seq].time) parts[seq] = { text: hit[3], time: m.time };
+    });
+    var out = '';
+    for (var i = 1; i <= best.total; i++) { if (!parts[i]) return false; out += parts[i].text; }
+    try {
+      var j = JSON.parse(out);
+      if (j && j.teams) { state.snap = j; return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  function pollFeed(thenRender) {
+    var jobs = [];
+    var st = snapshotTopic(), mt = matchTopic();
+    jobs.push(ntfy(st).then(function (msgs) { return takeSnapshotParts(msgs); }));
+    jobs.push(ntfy(mt).then(function (msgs) { return takeLive(msgs); }));
+    return Promise.all(jobs).then(function (res) {
+      if (thenRender !== false && (res[0] || res[1])) render();
+    }).catch(function () {});
+  }
+
+  function teamById(id) {
+    var teams = (state.snap && state.snap.teams) || [];
+    for (var i = 0; i < teams.length; i++) if (teams[i].id === id) return teams[i];
+    return null;
+  }
+  function playerById(team, id) {
+    if (!team || !team.players) return null;
+    for (var i = 0; i < team.players.length; i++) if (team.players[i].id === id) return team.players[i];
+    return null;
+  }
+  function matches() {
+    var list = (state.snap && state.snap.matches) || [];
+    return list.slice().sort(function (a, b) {
+      var da = new Date(a.start || 0).getTime(), db = new Date(b.start || 0).getTime();
+      if (db !== da) return db - da;
+      return (b.number || 0) - (a.number || 0);
+    });
+  }
+  function liveMatchId() {
+    if (state.live && state.live.json && state.live.json.matchId) return state.live.json.matchId;
+    var list = (state.snap && state.snap.matches) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].status === 'live') return list[i].id;
+    return '';
+  }
+  function nextMatch() {
+    var list = (state.snap && state.snap.matches) || [];
+    var now = Date.now(), best = null;
+    list.forEach(function (m) {
+      var ts = new Date(m.start || 0).getTime();
+      if (m.status !== 'finished' && ts >= now - 3600000 && (!best || ts < new Date(best.start).getTime())) best = m;
+    });
+    return best;
+  }
+  function matchName(m) {
+    var a = teamById(m.teamAId), b = teamById(m.teamBId);
+    var an = a ? a.name : (m.teamA || 'Team A'), bn = b ? b.name : (m.teamB || 'Team B');
+    return (m.number ? 'Match ' + m.number + ': ' : '') + an + ' vs ' + bn;
+  }
+  function statusWord(m) {
+    if (m.id && m.id === liveMatchId()) return t('live');
+    if (m.status === 'finished') return t('finished');
+    if (m.status === 'live') return t('live');
+    return t('scheduled');
+  }
+  function statusBadge(m) {
+    var s = statusWord(m);
+    var cls = s === t('live') ? 'badge live' : (s === t('finished') ? 'badge done' : 'badge next');
+    return el('span', { class: cls, text: s });
+  }
+
+  // ---------- views ----------
+  function findMatch(id) {
+    var list = (state.snap && state.snap.matches) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function liveTextFromJson(j) {
+    var lines = [];
+    if (j.teamA) lines.push(j.teamA + ': ' + (j.scoreA || '') + (j.oversA ? ' (' + j.oversA + ' ov)' : ''));
+    if (j.teamB) lines.push(j.teamB + ': ' + (j.scoreB || '') + (j.oversB ? ' (' + j.oversB + ' ov)' : ''));
+    if (j.note) lines.push(j.note);
+    if (j.result) lines.push(t('result') + ': ' + j.result);
+    return lines.join('\n') || j.text || '';
+  }
+  function scoreLines(m) {
+    var out = [];
+    if (m.scoreA) out.push((teamById(m.teamAId) ? teamById(m.teamAId).name : (m.teamA || '')) + ': ' + m.scoreA);
+    if (m.scoreB) out.push((teamById(m.teamBId) ? teamById(m.teamBId).name : (m.teamB || '')) + ': ' + m.scoreB);
+    return out;
+  }
+  function matchItem(m) {
+    var li = el('li');
+    li.appendChild(el('a', { href: '#/match/' + m.id, text: matchName(m) }));
+    li.appendChild(document.createTextNode('. ' + statusWord(m)));
+    var extra = [];
+    if (m.start) extra.push(fmtWhen(m.start));
+    scoreLines(m).forEach(function (s) { extra.push(s); });
+    if (m.result) extra.push(t('result') + ': ' + m.result);
+    if (extra.length) li.appendChild(el('span', { class: 'meta', text: ' — ' + extra.join('. ') }));
+    return li;
+  }
+  function xiList(m, side) {
+    var teamId = side === 'A' ? m.teamAId : m.teamBId;
+    var team = teamById(teamId);
+    var ids = (side === 'A' ? m.xiA : m.xiB) || [];
+    var h = el('h3', { text: (team ? team.name : (side === 'A' ? m.teamA : m.teamB)) + ' — ' + t('playing_eleven') });
+    if (!ids.length) return [h, el('p', { class: 'hint', text: t('no_xi') })];
+    var ul = el('ul', { class: 'players' });
+    ids.forEach(function (id) {
+      var p = playerById(team, id);
+      if (!p) return;
+      var line = p.name + (p.category ? ', ' + p.category : '') + (p.captain ? ', ' + t('captain') : '');
+      ul.appendChild(el('li', { text: line }));
+    });
+    return [h, ul];
+  }
+
+  function viewLive() {
+    var box = document.createDocumentFragment();
+    var lm = liveMatchId();
+    var m = lm ? findMatch(lm) : null;
+    if (state.live && (state.live.text || state.live.json)) {
+      var card = el('section', { class: 'card live', 'aria-labelledby': 'live-h' });
+      card.appendChild(el('h2', { id: 'live-h', text: t('t_live') }));
+      var head = el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' })]);
+      if (m) head.appendChild(document.createTextNode(matchName(m)));
+      else if (state.live.json && state.live.json.matchTitle) head.appendChild(document.createTextNode(state.live.json.matchTitle));
+      card.appendChild(head);
+      var region = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true' });
+      region.appendChild(el('pre', { class: 'livetext', text: state.live.json ? liveTextFromJson(state.live.json) : state.live.text }));
+      card.appendChild(region);
+      card.appendChild(el('p', { class: 'when', text: t('from_scorer') + ' · ' + t('updated') + ' ' + ago(state.live.time) }));
+      if (m) card.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
+      box.appendChild(card);
+    } else if (m) {
+      var c2 = el('section', { class: 'card live' });
+      c2.appendChild(el('h2', { text: t('t_live') }));
+      c2.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(matchName(m))]));
+      var ul = el('ul');
+      scoreLines(m).forEach(function (s) { ul.appendChild(el('li', { text: s })); });
+      c2.appendChild(ul);
+      c2.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
+      box.appendChild(c2);
+    } else {
+      box.appendChild(el('p', { class: 'lede', text: t('no_live') }));
+      var n = nextMatch();
+      if (n) {
+        var c3 = el('section', { class: 'card' });
+        c3.appendChild(el('h2', { text: t('next_match') }));
+        c3.appendChild(el('h3', { text: matchName(n) }));
+        c3.appendChild(el('p', { class: 'when', text: fmtWhen(n.start) + (n.venue ? ' — ' + n.venue : '') }));
+        c3.appendChild(el('p', null, [el('a', { href: '#/match/' + n.id, text: t('open_match') })]));
+        box.appendChild(c3);
+      }
+    }
+    if (!state.snap) box.appendChild(el('p', { class: 'hint', text: t('no_data') }));
+    return { title: t('t_live'), nodes: [box] };
+  }
+
+  function viewTeams() {
+    var box = document.createDocumentFragment();
+    var teams = (state.snap && state.snap.teams) || [];
+    box.appendChild(el('p', { class: 'lede', text: t('teams_intro') }));
+    if (!teams.length) { box.appendChild(el('p', { class: 'hint', text: t('no_data') })); return { title: t('t_teams'), nodes: [box] }; }
+    var ul = el('ul');
+    teams.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (tm) {
+      var count = (tm.players || []).length;
+      var li = el('li');
+      li.appendChild(el('a', { href: '#/team/' + tm.id, text: tm.name }));
+      li.appendChild(document.createTextNode(' — ' + count + ' ' + t('players')));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    return { title: t('t_teams'), nodes: [box] };
+  }
+
+  function viewTeam(id) {
+    var box = document.createDocumentFragment();
+    var team = teamById(id);
+    if (!team) { box.appendChild(el('p', { class: 'hint', text: t('no_data') })); return { title: t('t_teams'), nodes: [box] }; }
+    var players = team.players || [];
+    var cap = null;
+    players.forEach(function (p) { if (p.captain) cap = p; });
+    var counts = { B1: 0, B2: 0, B3: 0 };
+    players.forEach(function (p) { if (counts[p.category] !== undefined) counts[p.category]++; });
+    box.appendChild(el('p', { class: 'lede', text: players.length + ' ' + t('players') + ': ' + counts.B1 + ' B1, ' + counts.B2 + ' B2, ' + counts.B3 + ' B3.' }));
+    if (cap) box.appendChild(el('p', null, [el('strong', { text: t('captain') + ': ' }), document.createTextNode(cap.name)]));
+    var ul = el('ul', { class: 'players' });
+    players.forEach(function (p) {
+      var line = p.name + (p.category ? ', ' + p.category : '') + (p.captain ? ', ' + t('captain') : '');
+      ul.appendChild(el('li', { text: line }));
+    });
+    box.appendChild(ul);
+    box.appendChild(el('p', null, [el('a', { href: '#/teams', text: t('back_teams') })]));
+    return { title: team.name, nodes: [box] };
+  }
+
+  function viewMatches() {
+    var box = document.createDocumentFragment();
+    var list = matches();
+    box.appendChild(el('p', { class: 'lede', text: t('matches_intro') }));
+    if (!list.length) { box.appendChild(el('p', { class: 'hint', text: t('no_matches') })); return { title: t('t_matches'), nodes: [box] }; }
+    var ul = el('ul');
+    list.forEach(function (m) { ul.appendChild(matchItem(m)); });
+    box.appendChild(ul);
+    return { title: t('t_matches'), nodes: [box] };
+  }
+
+  function viewMatch(id) {
+    var box = document.createDocumentFragment();
+    var m = findMatch(id);
+    if (!m) { box.appendChild(el('p', { class: 'hint', text: t('no_matches') })); return { title: t('t_matches'), nodes: [box] }; }
+    box.appendChild(el('p', { class: 'meta' }, [statusBadge(m), document.createTextNode(m.start ? fmtWhen(m.start) : '')]));
+    if (m.venue) box.appendChild(el('p', { class: 'when', text: t('venue') + ': ' + m.venue }));
+    var sl = scoreLines(m);
+    if (sl.length) {
+      box.appendChild(el('h2', { text: t('score') }));
+      var ul = el('ul');
+      sl.forEach(function (s) { ul.appendChild(el('li', { text: s })); });
+      box.appendChild(ul);
+    }
+    if (m.result) box.appendChild(el('p', null, [el('strong', { text: t('result') + ': ' }), document.createTextNode(m.result)]));
+    xiList(m, 'A').forEach(function (n) { box.appendChild(n); });
+    xiList(m, 'B').forEach(function (n) { box.appendChild(n); });
+    box.appendChild(el('p', null, [el('a', { href: '#/matches', text: t('back_matches') })]));
+    return { title: matchName(m), nodes: [box] };
+  }
+
+  function viewSchedule() {
+    var box = document.createDocumentFragment();
+    var list = matches().slice().sort(function (a, b) { return new Date(a.start || 0) - new Date(b.start || 0); });
+    box.appendChild(el('p', { class: 'lede', text: t('schedule_intro') }));
+    if (!list.length) { box.appendChild(el('p', { class: 'hint', text: t('no_matches') })); return { title: t('t_schedule'), nodes: [box] }; }
+    var groups = [], order = [];
+    list.forEach(function (m) {
+      var key = m.start ? fmtDay(m.start) : '';
+      if (order.indexOf(key) < 0) { order.push(key); groups.push([]); }
+      groups[order.indexOf(key)].push(m);
+    });
+    order.forEach(function (key, i) {
+      box.appendChild(el('h2', { text: key || t('t_schedule') }));
+      var ul = el('ul');
+      groups[i].forEach(function (m) {
+        var li = el('li');
+        li.appendChild(el('a', { href: '#/match/' + m.id, text: matchName(m) }));
+        var time = m.start ? new Intl.DateTimeFormat(loc(), { hour: 'numeric', minute: '2-digit' }).format(new Date(m.start)) : '';
+        li.appendChild(document.createTextNode('. ' + time + '. ' + statusWord(m) + (m.venue ? '. ' + m.venue : '')));
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+    });
+    return { title: t('t_schedule'), nodes: [box] };
+  }
+
+  // ---------- router and boot ----------
+  var routeKey = '';
+  function route() {
+    var h = (location.hash || '').replace(/^#\/?/, '');
+    var parts = h.split('/').filter(Boolean);
+    var name = parts[0] || 'live';
+    if (name === 'team') return { name: 'team', id: parts[1] || '' };
+    if (name === 'match') return { name: 'match', id: parts[1] || '' };
+    if (['live', 'teams', 'matches', 'schedule'].indexOf(name) < 0) name = 'live';
+    return { name: name };
+  }
+  function appName() {
+    return (state.snap && state.snap.tournament && state.snap.tournament.name) || 'Blind cricket tournament';
+  }
+  function setStatus(text) {
+    var n = document.getElementById('net-status');
+    if (n) n.textContent = text || '';
+  }
+  function render(opts) {
+    opts = opts || {};
+    var r = route(), out;
+    if (!state.loaded) out = { title: t('loading'), nodes: [el('p', { class: 'lede', text: t('loading') })] };
+    else if (r.name === 'teams') out = viewTeams();
+    else if (r.name === 'team') out = viewTeam(r.id);
+    else if (r.name === 'matches') out = viewMatches();
+    else if (r.name === 'match') out = viewMatch(r.id);
+    else if (r.name === 'schedule') out = viewSchedule();
+    else out = viewLive();
+
+    var view = document.getElementById('view');
+    while (view.firstChild) view.removeChild(view.firstChild);
+    out.nodes.forEach(function (n) { view.appendChild(n); });
+
+    var h1 = document.getElementById('page-title');
+    h1.textContent = out.title;
+    document.title = out.title + ' · ' + appName();
+
+    var tn = document.getElementById('tournament-name');
+    var tm = document.getElementById('tournament-meta');
+    if (state.snap && state.snap.tournament) {
+      tn.textContent = appName();
+      var bits = [];
+      if (state.snap.tournament.dates) bits.push(state.snap.tournament.dates);
+      if (state.snap.tournament.venue) bits.push(state.snap.tournament.venue);
+      tm.textContent = bits.join(' · ');
+    }
+    var sectionFor = { live: 'live', teams: 'teams', team: 'teams', matches: 'matches', match: 'matches', schedule: 'schedule' };
+    document.querySelectorAll('nav.sections a').forEach(function (a) {
+      if (a.getAttribute('data-route') === sectionFor[r.name]) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    var fn = document.getElementById('foot-note');
+    if (state.snap && state.snap.updated) fn.textContent = t('data_updated') + ' ' + fmtWhen(state.snap.updated) + '.';
+    var key = location.hash || '#/live';
+    if (opts.focus || key !== routeKey) {
+      routeKey = key;
+      try { h1.focus(); } catch (e) {}
+    }
+  }
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    var b = document.getElementById('lang-btn');
+    b.textContent = t('lang');
+    b.setAttribute('lang', state.lang === 'en' ? 'hi' : 'en');
+    document.getElementById('refresh-btn').textContent = t('refresh');
+    var nav = document.querySelector('nav.sections');
+    if (nav) nav.setAttribute('aria-label', state.lang === 'hi' ? 'भाग' : 'Sections');
+    document.querySelectorAll('nav.sections a').forEach(function (a) {
+      a.textContent = t('nav_' + a.getAttribute('data-route'));
+    });
+  }
+  function startPolling() {
+    if (state.pollTimer) clearInterval(state.pollTimer);
+    state.pollTimer = setInterval(function () {
+      if (document.hidden) return;
+      var r = route();
+      pollFeed(false).then(function () {
+        if (r.name === 'live' || r.name === 'match') render({ focus: false });
+      });
+    }, POLL_MS);
+  }
+  function boot() {
+    var saved = null;
+    try { saved = localStorage.getItem('acsViewerLang'); } catch (e) {}
+    if (saved === 'hi' || saved === 'en') state.lang = saved;
+    applyLang();
+    document.getElementById('lang-btn').addEventListener('click', function () {
+      state.lang = state.lang === 'en' ? 'hi' : 'en';
+      try { localStorage.setItem('acsViewerLang', state.lang); } catch (e) {}
+      applyLang();
+      routeKey = '';
+      render({ focus: true });
+    });
+    document.getElementById('refresh-btn').addEventListener('click', function () {
+      setStatus(t('refreshing'));
+      loadSnapshot().then(function () { return pollFeed(false); }).then(function () {
+        render({ focus: false });
+        var now = new Date();
+        setStatus(t('refreshed') + ' ' + now.toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' }));
+      });
+    });
+    window.addEventListener('hashchange', function () { render({ focus: true }); });
+    loadSnapshot().then(function () {
+      render({ focus: true });
+      return pollFeed(false);
+    }).then(function () {
+      render({ focus: false });
+      startPolling();
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
