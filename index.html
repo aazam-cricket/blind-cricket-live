@@ -62,6 +62,7 @@ pre.livetext{white-space:pre-wrap;word-break:break-word;font-family:inherit;font
 .meta{color:var(--muted);font-size:.95rem}
 .hint{border-left:4px solid var(--rule);padding:.25rem 0 .25rem .75rem;color:var(--muted)}
 ul.players li{margin-bottom:.35rem}
+ul.scorelist{font-size:1.2rem;font-weight:700;margin:.35rem 0 .5rem;padding-left:1.2rem}
 .capt{font-weight:700}
 footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);font-size:.9rem}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -375,13 +376,13 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
   }
-  function liveTextFromJson(j) {
+  function liveLines(j) {
     var lines = [];
-    if (j.teamA) lines.push(j.teamA + ': ' + (j.scoreA || '') + (j.oversA ? ' (' + j.oversA + ' ov)' : ''));
-    if (j.teamB) lines.push(j.teamB + ': ' + (j.scoreB || '') + (j.oversB ? ' (' + j.oversB + ' ov)' : ''));
+    if (j.teamA && j.scoreA) lines.push(j.teamA + ': ' + j.scoreA + (j.oversA ? ' (' + j.oversA + ' ov)' : ''));
+    if (j.teamB && j.scoreB) lines.push(j.teamB + ': ' + j.scoreB + (j.oversB ? ' (' + j.oversB + ' ov)' : ''));
     if (j.note) lines.push(j.note);
     if (j.result) lines.push(t('result') + ': ' + j.result);
-    return lines.join('\n') || j.text || '';
+    return lines;
   }
   function scoreLines(m) {
     var out = [];
@@ -425,9 +426,16 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       var titleText = m ? matchName(m) : ((state.live.json && state.live.json.matchTitle) || t('t_live'));
       var card = el('section', { class: 'card live', 'aria-labelledby': 'live-h' });
       card.appendChild(el('h2', { id: 'live-h', text: titleText }));
-      card.appendChild(el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' }), document.createTextNode(t('live_for'))]));
-      var region = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true' });
-      region.appendChild(el('pre', { class: 'livetext', 'aria-label': t('from_scorer'), text: state.live.json ? liveTextFromJson(state.live.json) : state.live.text }));
+      card.appendChild(el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' }), document.createTextNode(' ' + t('live_for'))]));
+      var region = el('div', { 'aria-live': 'polite', 'aria-atomic': 'true', 'aria-label': t('from_scorer') });
+      var lines = state.live.json ? liveLines(state.live.json) : [];
+      if (lines.length) {
+        var sul = el('ul', { class: 'scorelist' });
+        lines.forEach(function (x) { sul.appendChild(el('li', { text: x })); });
+        region.appendChild(sul);
+      } else {
+        region.appendChild(el('pre', { class: 'livetext', text: state.live.text }));
+      }
       card.appendChild(region);
       card.appendChild(el('p', { class: 'when', text: t('from_scorer') + ' · ' + t('updated') + ' ' + ago(state.live.time) }));
       if (m) card.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
