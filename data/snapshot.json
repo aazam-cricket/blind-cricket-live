@@ -12,8 +12,8 @@
  },
  "updated": "2026-12-15T21:00:00+05:30",
  "feed": {
-  "snapshotTopic": "",
-  "matchTopic": ""
+  "liveUrl": "https://ntfy.sh/aazamcricketlive/json?poll=1&since=all",
+  "snapshotUrl": "https://ntfy.sh/aazamcricketsnap/json?poll=1&since=all"
  },
  "teams": [],
  "matches": []
