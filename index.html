@@ -138,6 +138,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       data_updated: 'Tournament data updated', all_teams: 'All teams', squad: 'Squad',
       live_for: 'Live now', minutes_short: 'min', players_count: 'players',
       sample_note: 'Sample data, for checking how this page reads. This is not the real tournament.',
+      unverified: 'This score is not signed by the scorer app, so it may not be from the scorer.',
       waiting: 'Waiting for the scorer to publish the tournament data.',
       eleven_of: 'Playing eleven', not_in_xi: 'Not in the eleven'
     },
@@ -164,6 +165,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       data_updated: 'टूर्नामेंट डेटा अपडेट', all_teams: 'सारी टीमें', squad: 'टीम',
       live_for: 'अभी लाइव', minutes_short: 'मिनट', players_count: 'खिलाड़ी',
       sample_note: 'यह नमूना डेटा है, सिर्फ़ यह देखने के लिए कि यह पेज कैसे पढ़ा जाता है। यह असली टूर्नामेंट नहीं है।',
+      unverified: 'यह स्कोर स्कोरर ऐप से हस्ताक्षरित नहीं है, इसलिए यह स्कोरर का नहीं भी हो सकता है।',
       waiting: 'स्कोरर के टूर्नामेंट डेटा भेजने का इंतज़ार है।',
       eleven_of: 'प्लेइंग इलेवन', not_in_xi: 'इलेवन में नहीं'
     }
@@ -212,6 +214,69 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     return m ? decodeURIComponent(m[1]) : '';
   }
 
+  // ---------- who may put a score here ----------
+  // The scorer app signs every message it publishes. This page knows the one key it trusts and
+  // shows a score only when the signature matches, so somebody who finds the topic cannot post a
+  // false score here. While the switch below is off the page still shows an old, unsigned build,
+  // marked plainly as unverified, so a half-done change can never blank the page on a match morning.
+  var PINNED_KEYS = ['BPuExA9CRrtBUtjqa67mbIdlBk2wwnu8cERJCa5APr/WEsZCCpAQq2LVsJ1fAnhqcCovc5EWV0dZKMuYFGVyD3I='];
+  var requireSigned = false;
+
+  function b64bytes(t) {
+    var bin = atob(String(t || '').replace(/[^A-Za-z0-9+/=]/g, '')), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function verifyEnvelope(env) {
+    try {
+      if (!env || env.format !== 'acs-signed-1' || typeof env.body !== 'string') return Promise.resolve(false);
+      if (PINNED_KEYS.indexOf(String(env.key || '')) < 0) return Promise.resolve(false);
+      if (!(window.crypto && window.crypto.subtle && window.TextEncoder)) return Promise.resolve(null);
+      return crypto.subtle.importKey('raw', b64bytes(env.key), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
+        .then(function (k) {
+          return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, b64bytes(env.sig), new TextEncoder().encode(env.body));
+        })
+        .then(function (ok) { return !!ok; })
+        .catch(function () { return false; });
+    } catch (e) {
+      // A malformed message must never stop the rest of the feed from being read.
+      return Promise.resolve(false);
+    }
+  }
+
+  function checkOne(m) {
+    var body = m.text || '';
+    var prefix = /^(ACSV1 \d+\/\d+ )/.exec(body);
+    var lead = prefix ? prefix[1] : '';
+    var payload = lead ? body.slice(lead.length) : body;
+    var env = null;
+    if (payload.charAt(0) === '{') { try { env = JSON.parse(payload); } catch (e) { env = null; } }
+    if (!env || env.format !== 'acs-signed-1') {
+      if (requireSigned) return Promise.resolve(null);
+      return Promise.resolve(m);
+    }
+    return verifyEnvelope(env).then(function (ok) {
+      if (ok === null) {
+        var loose = null;
+        try { loose = JSON.parse(env.body); } catch (e) {}
+        return { time: m.time, text: lead + env.body, obj: loose, signed: false };
+      }
+      if (!ok) return null;
+      var parsed = null;
+      try { parsed = JSON.parse(env.body); } catch (e) {}
+      return { time: m.time, text: lead + env.body, obj: parsed, signed: true };
+    });
+  }
+
+  function checkAll(list) {
+    return Promise.all((list || []).map(function (m) {
+      try { return checkOne(m); } catch (e) { return Promise.resolve(null); }
+    })).then(function (r) {
+      return r.filter(function (x) { return !!x; });
+    });
+  }
+
   // ---------- data ----------
   // The page never holds a topic name or a code of its own: it reads a data file
   // and, when the app publishes one, a public feed URL kept in that file.
@@ -228,6 +293,9 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       .catch(function () { return null; })
       .then(function (j) {
         if (j && j.teams) { state.fileSnap = j; state.snap = j; }
+        if (j && j.requireSigned === true) requireSigned = true;
+        if (param('signed') === '1') requireSigned = true;
+        if (param('signed') === '0') requireSigned = false;
         state.loaded = true;
       });
   }
@@ -265,7 +333,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
           try { return norm(JSON.parse(line)); } catch (e) { return { time: 0, text: line, obj: null }; }
         });
       })
-      .catch(function () { return []; });
+      .catch(function () { return []; })
+      .then(checkAll);
   }
 
   // A published snapshot is not a live score, and the app may put it on either feed.
@@ -294,10 +363,26 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     return snap;
   }
 
+  function isLiveMessage(m) {
+    if (m.obj && typeof m.obj.format === 'string' && m.obj.format.indexOf('acs-live') === 0) return true;
+    var b = m.text || '';
+    if (b.charAt(0) === '{') {
+      try { var o = JSON.parse(b); return !!(o && typeof o.format === 'string' && o.format.indexOf('acs-live') === 0); } catch (e) {}
+    }
+    return false;
+  }
+
   function takeLive(msgs) {
-    var usable = msgs.filter(function (m) { return !isSnapshotMessage(m); });
+    var usable = msgs.filter(function (m) { return !isSnapshotMessage(m) && isLiveMessage(m); });
     if (!usable.length) return false;
     var m = usable[usable.length - 1];
+    var newest = m;
+    usable.forEach(function (x) {
+      var xt = (x.obj && typeof x.obj.time === 'number') ? x.obj.time : 0;
+      var nt = (newest.obj && typeof newest.obj.time === 'number') ? newest.obj.time : 0;
+      if (xt > nt) newest = x;
+    });
+    m = newest;
     var body = m.text || '';
     var parsed = null;
     if (m.obj && typeof m.obj.format === 'string' && m.obj.format.indexOf('acs-live') === 0) parsed = m.obj;
@@ -308,7 +393,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       } catch (e) {}
     }
     var changed = !state.live || state.live.time !== m.time || state.live.text !== body;
-    state.live = { text: body, json: parsed, time: m.time };
+    state.live = { text: body, json: parsed, time: m.time, signed: m.signed !== false };
     return changed;
   }
 
@@ -336,7 +421,13 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     for (var i = 1; i <= best.total; i++) { if (!parts[i]) return false; out += parts[i].text; }
     try {
       var j = JSON.parse(out);
-      if (j && j.teams) { state.snap = withHeader(j); return true; }
+      if (j && j.teams) {
+        var mine = state.snap && state.snap.updated ? String(state.snap.updated) : '';
+        var theirs = j.updated ? String(j.updated) : '';
+        if (mine && theirs && theirs < mine) return false;
+        state.snap = withHeader(j);
+        return true;
+      }
     } catch (e) {}
     return false;
   }
@@ -492,6 +583,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       card.appendChild(el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' }), document.createTextNode(' ' + t('live_for'))]));
       card.appendChild(scoreBlock(liveLines(liveObj), ''));
       card.appendChild(el('p', { class: 'when', text: t('from_scorer') + ' · ' + t('updated') + ' ' + ago(state.live.time) }));
+      if (state.live.signed === false) card.appendChild(el('p', { class: 'hint', text: t('unverified') }));
       if (m) card.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
       box.appendChild(card);
     } else if (m) {
