@@ -254,7 +254,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     if (payload.charAt(0) === '{') { try { env = JSON.parse(payload); } catch (e) { env = null; } }
     if (!env || env.format !== 'acs-signed-1') {
       if (requireSigned) return Promise.resolve(null);
-      return Promise.resolve(m);
+      // Soft mode still shows a score from a build that does not sign, but never as if it were signed.
+      return Promise.resolve({ time: m.time, text: m.text, obj: m.obj, signed: false });
     }
     return verifyEnvelope(env).then(function (ok) {
       if (ok === null) {
