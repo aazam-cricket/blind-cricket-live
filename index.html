@@ -139,6 +139,9 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       live_for: 'Live now', minutes_short: 'min', players_count: 'players',
       sample_note: 'Sample data, for checking how this page reads. This is not the real tournament.',
       unverified: 'This score is not signed by the scorer app, so it may not be from the scorer.',
+      batters: 'Batters', on_strike: 'on strike', other_end: 'other end',
+      fours: 'fours', sixes: 'sixes', dots: 'dot balls', ones: 'singles', twos: 'twos',
+      sr: 'strike rate', not_out: 'not out', retired: 'retired hurt', out_word: 'out',
       waiting: 'Waiting for the scorer to publish the tournament data.',
       eleven_of: 'Playing eleven', not_in_xi: 'Not in the eleven'
     },
@@ -166,6 +169,9 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       live_for: 'अभी लाइव', minutes_short: 'मिनट', players_count: 'खिलाड़ी',
       sample_note: 'यह नमूना डेटा है, सिर्फ़ यह देखने के लिए कि यह पेज कैसे पढ़ा जाता है। यह असली टूर्नामेंट नहीं है।',
       unverified: 'यह स्कोर स्कोरर ऐप से हस्ताक्षरित नहीं है, इसलिए यह स्कोरर का नहीं भी हो सकता है।',
+      batters: 'बल्लेबाज़', on_strike: 'स्ट्राइक पर', other_end: 'दूसरे छोर पर',
+      fours: 'चौके', sixes: 'छक्के', dots: 'डॉट', ones: 'एकल', twos: 'दोहरे',
+      sr: 'स्ट्राइक रेट', not_out: 'नॉट आउट', retired: 'रिटायर्ड हर्ट', out_word: 'आउट',
       waiting: 'स्कोरर के टूर्नामेंट डेटा भेजने का इंतज़ार है।',
       eleven_of: 'प्लेइंग इलेवन', not_in_xi: 'इलेवन में नहीं'
     }
@@ -524,6 +530,33 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     if (j.result) lines.push(t('result') + ': ' + j.result);
     return lines;
   }
+  // Everything a follower asks about a batter, in the same words the scorer's own screen uses.
+  function batterText(b) {
+    var bits = [b.runs + ' (' + b.balls + ')'];
+    bits.push(t('fours') + ' ' + (b.fours || 0));
+    bits.push(t('sixes') + ' ' + (b.sixes || 0));
+    bits.push(t('dots') + ' ' + (b.dots || 0));
+    bits.push(t('ones') + ' ' + (b.ones || 0));
+    bits.push(t('twos') + ' ' + (b.twos || 0));
+    bits.push(t('sr') + ' ' + (b.rate || '0.00'));
+    if (b.out) bits.push(t('out_word') + (b.how ? ' ' + b.how : ''));
+    else if (b.how === 'retired hurt') bits.push(t('retired'));
+    else bits.push(t('not_out'));
+    var who = b.name;
+    if (b.strike) who = who + ' (' + t('on_strike') + ')';
+    return who + ': ' + bits.join(', ');
+  }
+
+  function batterList(j) {
+    if (!j || !j.batters || !j.batters.length) return null;
+    var wrap = document.createDocumentFragment();
+    wrap.appendChild(el('h3', { text: t('batters') + (j.inningsName ? ' — ' + j.inningsName : '') }));
+    var ul = el('ul', { class: 'batterlist' });
+    j.batters.forEach(function (b) { ul.appendChild(el('li', { text: batterText(b) })); });
+    wrap.appendChild(ul);
+    return wrap;
+  }
+
   function scoreLines(m) {
     var out = [];
     if (m.scoreA) out.push((teamById(m.teamAId) ? teamById(m.teamAId).name : (m.teamA || '')) + ': ' + m.scoreA);
@@ -583,6 +616,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       card.appendChild(el('h2', { id: 'live-h', text: m ? matchName(m) : (liveObj.matchTitle || t('t_live')) }));
       card.appendChild(el('p', { class: 'meta' }, [statusBadge({ id: lm, status: 'live' }), document.createTextNode(' ' + t('live_for'))]));
       card.appendChild(scoreBlock(liveLines(liveObj), ''));
+      var bl = batterList(liveObj);
+      if (bl) card.appendChild(bl);
       card.appendChild(el('p', { class: 'when', text: t('from_scorer') + ' · ' + t('updated') + ' ' + ago(state.live.time) }));
       if (state.live.signed === false) card.appendChild(el('p', { class: 'hint', text: t('unverified') }));
       if (m) card.appendChild(el('p', null, [el('a', { href: '#/match/' + m.id, text: t('both_xi') })]));
