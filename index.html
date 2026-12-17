@@ -530,6 +530,14 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     if (j.result) lines.push(t('result') + ': ' + j.result);
     return lines;
   }
+  // The dismissal words come from the app in English; say them in the page's own language.
+  var HOW_HI = {'bowled':'बोल्ड', 'caught':'कैच', 'caught on the bounce':'कैच, उछल कर', 'lbw':'एलबीडब्ल्यू',
+                'run out':'रन आउट', 'stumped':'स्टंप', 'hit wicket':'हिट विकेट', 'retired hurt':'रिटायर्ड हर्ट'};
+  function howWord(h) {
+    if (state.lang === 'hi') return HOW_HI[h] || h;
+    return h;
+  }
+
   // Everything a follower asks about a batter, in the same words the scorer's own screen uses.
   function batterText(b) {
     var bits = [b.runs + ' (' + b.balls + ')'];
@@ -539,7 +547,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     bits.push(t('ones') + ' ' + (b.ones || 0));
     bits.push(t('twos') + ' ' + (b.twos || 0));
     bits.push(t('sr') + ' ' + (b.rate || '0.00'));
-    if (b.out) bits.push(t('out_word') + (b.how ? ' ' + b.how : ''));
+    if (b.out) bits.push(t('out_word') + (b.how ? ', ' + howWord(b.how) : ''));
     else if (b.how === 'retired hurt') bits.push(t('retired'));
     else bits.push(t('not_out'));
     var who = b.name;
