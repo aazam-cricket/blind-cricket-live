@@ -138,6 +138,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       data_updated: 'Tournament data updated', all_teams: 'All teams', squad: 'Squad',
       live_for: 'Live now', minutes_short: 'min', players_count: 'players',
       sample_note: 'Sample data, for checking how this page reads. This is not the real tournament.',
+      cached_note: 'This is the last data the scorer sent. The live feed keeps messages for about twelve hours, so the newest data may be gone until the scorer opens the app again.',
       unverified: 'This score is not signed by the scorer app, so it may not be from the scorer.',
       batters: 'Batters', on_strike: 'on strike', other_end: 'other end',
       fours: 'fours', sixes: 'sixes', dots: 'dot balls', ones: 'singles', twos: 'twos',
@@ -168,6 +169,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       data_updated: 'टूर्नामेंट डेटा अपडेट', all_teams: 'सारी टीमें', squad: 'टीम',
       live_for: 'अभी लाइव', minutes_short: 'मिनट', players_count: 'खिलाड़ी',
       sample_note: 'यह नमूना डेटा है, सिर्फ़ यह देखने के लिए कि यह पेज कैसे पढ़ा जाता है। यह असली टूर्नामेंट नहीं है।',
+      cached_note: 'यह स्कोरर का आख़िरी भेजा हुआ डेटा है। लाइव फ़ीड संदेश लगभग बारह घंटे रखता है, इसलिए स्कोरर के ऐप को दोबारा खोलने तक नया डेटा नहीं दिख सकता।',
       unverified: 'यह स्कोर स्कोरर ऐप से हस्ताक्षरित नहीं है, इसलिए यह स्कोरर का नहीं भी हो सकता है।',
       batters: 'बल्लेबाज़', on_strike: 'स्ट्राइक पर', other_end: 'दूसरे छोर पर',
       fours: 'चौके', sixes: 'छक्के', dots: 'डॉट', ones: 'एकल', twos: 'दोहरे',
@@ -293,13 +295,33 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     return f.snapshotUrl || param('snapshot') || '';
   }
 
+  // The free feed keeps a message for about twelve hours. When it has expired, show the last
+  // tournament data this browser saw, clearly marked, instead of an empty page. The live score is
+  // never cached: a stale score would look live, which would be worse than nothing.
+  var SNAP_CACHE = 'acsViewerSnap';
+  function saveSnapCache() {
+    try {
+      if (!state.snap || state.snap._demo || !hasData()) return;
+      localStorage.setItem(SNAP_CACHE, JSON.stringify({ at: Date.now(), snap: state.snap }));
+    } catch (e) {}
+  }
+  function readSnapCache() {
+    try {
+      var raw = localStorage.getItem(SNAP_CACHE);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.snap || !o.at) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+
   function loadSnapshot() {
     var src = param('data') || SNAPSHOT_URL;
     return fetch(src + '?v=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
       .then(function (j) {
-        if (j && j.teams) { state.fileSnap = j; state.snap = j; }
+        if (j && j.teams) { state.fileSnap = j; state.snap = j; saveSnapCache(); }
         if (j && j.requireSigned === true) requireSigned = true;
         if (param('signed') === '1') requireSigned = true;
         if (param('signed') === '0') requireSigned = false;
@@ -408,7 +430,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
   function takeSnapshotParts(msgs) {
     if (!msgs.length) return false;
     var direct = msgs[msgs.length - 1];
-    if (direct && direct.obj && direct.obj.teams) { state.snap = withHeader(direct.obj); return true; }
+    if (direct && direct.obj && direct.obj.teams) { state.snap = withHeader(direct.obj); state.cachedAt = 0; saveSnapCache(); return true; }
     var best = null;
     msgs.forEach(function (m) {
       var hit = /^ACSV1 (\d+)\/(\d+) ([\s\S]*)$/.exec(m.text || '');
@@ -433,6 +455,8 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
         var theirs = j.updated ? String(j.updated) : '';
         if (mine && theirs && theirs < mine) return false;
         state.snap = withHeader(j);
+        state.cachedAt = 0;
+        saveSnapCache();
         return true;
       }
     } catch (e) {}
@@ -803,6 +827,7 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
     var view = document.getElementById('view');
     while (view.firstChild) view.removeChild(view.firstChild);
     if (state.snap && state.snap._demo) out.nodes.unshift(el('p', { class: 'hint', text: t('sample_note') }));
+    if (state.cachedAt) out.nodes.unshift(el('p', { class: 'hint', text: t('cached_note') + ' ' + t('updated') + ' ' + ago(Math.floor(state.cachedAt / 1000)) + '.' }));
     out.nodes.forEach(function (n) { view.appendChild(n); });
 
     var h1 = document.getElementById('page-title');
@@ -891,6 +916,10 @@ footer.site{border-top:2px solid var(--rule);margin-top:2rem;color:var(--muted);
       render({ focus: true });
       return pollFeed(false);
     }).then(function () {
+      if (!hasData()) {
+        var c = readSnapCache();
+        if (c) { state.snap = withHeader(c.snap); state.cachedAt = c.at; }
+      }
       render({ focus: false });
       startPolling();
     });
